@@ -18,6 +18,7 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
+      id-token: write # Trusted Publishing : authentification au Marketplace sans jeton
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,17 +38,13 @@ jobs:
       - name: Build extension
         run: npm run build:esbuild
 
-      - name: Package extension
-        run: npm run vsce:package
-
-      - name: Publish to VS Code Marketplace
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true' }}
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_TOKEN }}
-        run: npx @vscode/vsce publish --pat $VSCE_PAT
-
       - name: Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run release
         # run: npx semantic-release
+
+      # Après la release, pour publier le numéro de version qui vient d'être créé
+      - name: Publish to VS Code Marketplace
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true' }}
+        run: npx @vscode/vsce publish --oidc
