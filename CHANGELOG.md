@@ -1,3 +1,10 @@
+## [1.8.8](https://github.com/TabarBaptiste/dao-generation/compare/v1.8.7...v1.8.8) (2026-12-23)
+
+
+### Bug Fixes
+
+* sécurisation des DAO générés et corrections de l'interface ([fbfc694](https://github.com/TabarBaptiste/dao-generation/commit/fbfc6948d74b37ec3937c8327f17ecabb82abbd0))
+
 ## [1.8.7](https://github.com/TabarBaptiste/dao-generation/compare/v1.8.6...v1.8.7) (2026-07-16)
 
 
