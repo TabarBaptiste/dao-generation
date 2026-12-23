@@ -1,6 +1,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import * as os from "os";
+import * as vscode from "vscode";
 import * as Sentry from "@sentry/node";
 
 // 🧩 Fonction pour déterminer dynamiquement la version à partir du package.json
@@ -28,6 +29,11 @@ Sentry.init({
     tracesSampleRate: 0,
     integrations: [],
     beforeSend(event) {
+        // Rien n'est envoyé si la télémétrie est désactivée dans VS Code
+        if (!vscode.env.isTelemetryEnabled) {
+            return null;
+        }
+
         // SEULES les erreurs avec le tag 'dao-generator-error' passent
         // Ce tag sera ajouté uniquement par nos fonctions ErrorHandler
         if (event.tags && event.tags['dao-generator-error'] === true && event.tags.operation) {

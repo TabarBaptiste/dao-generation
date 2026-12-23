@@ -47,7 +47,6 @@ export class ServeurManager {
      * @memberof ServeurManager
      */
     public async addServeur(serveurs: Omit<DatabaseServeur, 'id'>): Promise<boolean> {
-        console.log('dao serveurs :', serveurs);
         const testResult = await this.databaseService.testConnection(serveurs);
         // Créer le serveur finale avec le statut de connexion basé sur le test
         const newServeur: DatabaseServeur = {
@@ -257,10 +256,17 @@ export class ServeurManager {
                 }
 
                 const fileContent = fs.readFileSync(this.globalStoragePath, 'utf-8');
-                const stored = JSON.parse(fileContent);
+                let stored: any;
+                try {
+                    stored = JSON.parse(fileContent);
+                } catch (error) {
+                    this.keepCopyOfStorage();
+                    throw error;
+                }
                 // console.log('dao stored (stockage global):', stored);
 
                 if (!stored || !Array.isArray(stored)) {
+                    this.keepCopyOfStorage();
                     this.serveurs = [];
                     return;
                 }
@@ -275,6 +281,7 @@ export class ServeurManager {
                         );
 
                         if (decryptedPassword === null) {
+                            this.keepCopyOfStorage();
                             // Retourner le serveur sans mot de passe en cas d'échec
                             // Note: L'erreur est déjà loguée par safeDecrypt via ErrorHandler.handleSync
                             const { encryptedPassword, passwordIv, ...cleanServ } = serv;
@@ -297,6 +304,15 @@ export class ServeurManager {
         if (!this.serveurs) {
             this.serveurs = [];
         }
+    }
+
+    /**
+     * Met de côté une copie de serveurs.json quand il est illisible, avant qu'une sauvegarde ne l'écrase.
+     */
+    private keepCopyOfStorage(): void {
+        const copy = `${this.globalStoragePath}.illisible-${Date.now()}`;
+        fs.copyFileSync(this.globalStoragePath, copy);
+        vscode.window.showWarningMessage(`Des serveurs enregistrés n'ont pas pu être relus. Une copie a été conservée : ${copy}`);
     }
 
     /**
@@ -551,7 +567,7 @@ export class ServeurManager {
             await vscode.workspace.fs.writeFile(saveUri, Buffer.from(jsonContent, 'utf8'));
 
             // Message de succès
-            let message = `${this.serveurs.length} serveur(s) exportée(s) avec succès vers ${saveUri.fsPath}`;
+            let message = `${this.serveurs.length} serveur(s) exporté(s) avec succès vers ${saveUri.fsPath}`;
             if (hasEncryptedData) {
                 message += ` (${passwordCount} mots de passe chiffrés)`;
             } else if (passwordCount > 0) {

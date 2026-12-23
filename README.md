@@ -36,8 +36,8 @@ Elle facilite la connexion à vos serveurs, l’exploration des bases, et la gé
 - Explorer vos bases et tables directement depuis la sidebar.
 - Générer automatiquement des fichiers DAO pour vos tables.
 - Deux modes de génération :
-  - **Sauvegarder** : crée une sauvegarde dans `backup/` avant d’écraser.
-  - **Écraser** : remplace directement les fichiers existants.
+  - **Remplacer en gardant une copie** : crée une sauvegarde dans `backup/` avant d’écraser.
+  - **Remplacer sans copie** : remplace directement les fichiers existants.
 
 ---
 

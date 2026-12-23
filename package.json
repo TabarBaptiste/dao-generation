@@ -27,14 +27,6 @@
   "main": "./dist/extension.js",
   "contributes": {
     "views": {
-      "explorer": [
-        {
-          "id": "phpDaoGenerator",
-          "name": "PHP DAO Generator",
-          "when": "true",
-          "icon": "$(database)"
-        }
-      ],
       "php-dao-explorer": [
         {
           "id": "phpDaoServeurs",
@@ -52,6 +44,16 @@
           "icon": "$(database)"
         }
       ]
+    },
+    "configuration": {
+      "title": "PHP DAO Generator",
+      "properties": {
+        "phpDaoGenerator.wwwPath": {
+          "type": "string",
+          "default": "d:\\wamp64\\www",
+          "description": "Dossier des projets web. Les DAO d'un projet de ce dossier vont dans local\\__classes\\DAO."
+        }
+      }
     },
     "commands": [
       {

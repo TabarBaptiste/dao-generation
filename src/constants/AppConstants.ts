@@ -31,7 +31,7 @@ export const BUTTON_LABELS = {
     CREATE: 'Créer',
     UPDATE: 'Mettre à jour',
     CANCEL: 'Annuler',
-    TEST_CONNECTION: 'Tester la Serveur'
+    TEST_CONNECTION: 'Tester la connexion'
 } as const;
 
 export const DATABASE_SYSTEM_SCHEMAS = [

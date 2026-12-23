@@ -473,8 +473,8 @@ function generateDao() {
         mode: mode
     });
 
-    // Désélectionner après génération
-    selectNone();
+    // Évite un second clic pendant la génération
+    elements.generateBtn.disabled = true;
 }
 
 // ============================================================================
@@ -593,6 +593,13 @@ function setupEventListeners() {
                 break;
             case 'showLoading':
                 showLoading();
+                break;
+            case 'generationDone':
+                if (message.success) {
+                    selectNone();
+                } else {
+                    updateUI();
+                }
                 break;
         }
     });

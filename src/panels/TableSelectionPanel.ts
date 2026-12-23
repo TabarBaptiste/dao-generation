@@ -180,12 +180,12 @@ export class TableSelectionPanel {
      * @memberof TableSelectionPanel
      */
     private async handleGenerate(selectedTables: string[], mode: 'save' | 'overwrite'): Promise<void> {
-        await ErrorHandler.handleAsync(
+        const success = await ErrorHandler.handleAsync(
             'génération des fichiers DAO',
             async () => {
                 vscode.window.showInformationMessage(`Génération de ${selectedTables.length} DAO en cours...`);
 
-                await this.daoGenerator.generateDaoFiles(
+                return await this.daoGenerator.generateDaoFiles(
                     this.serveurs,
                     this.database,
                     selectedTables,
@@ -193,6 +193,8 @@ export class TableSelectionPanel {
                 );
             }
         );
+        // La sélection n'est effacée que si tout a été généré
+        this._panel.webview.postMessage({ command: 'generationDone', success: success === true });
     }
 
     /**

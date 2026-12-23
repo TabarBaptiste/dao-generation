@@ -29,8 +29,8 @@ export class DaoGeneratorService {
         database: string,
         tableNames: string[],
         options: DaoGenerationOptions
-    ): Promise<void> {
-        await ErrorHandler.handleAsync(
+    ): Promise<boolean> {
+        const done = await ErrorHandler.handleAsync(
             'génération des fichiers DAO',
             async () => {
                 // Utiliser le defaultDaoPath du serveur si disponible, sinon demander le dossier
@@ -38,7 +38,7 @@ export class DaoGeneratorService {
                 const outputFolder = await this.getOutputFolder(suggestedPath, database, serveurs.defaultDaoPath);
                 if (!outputFolder) {
                     vscode.window.showWarningMessage('Génération annulée : aucun dossier sélectionné.');
-                    return;
+                    return false;
                 }
 
                 // Afficher un message de confirmation avec le chemin de destination
@@ -55,8 +55,17 @@ export class DaoGeneratorService {
                         // Récupérer les informations de la table
                         const tableInfo = await this.databaseService.getTableInfo(serveurs, database, tableName);
 
+                        if (tableInfo.columns.length === 0) {
+                            throw new Error('colonnes illisibles, fichier non modifié');
+                        }
+
                         // Nom du fichier DAO
                         const fileName = StringUtil.generatePhpFileName(tableName);
+                        const twin = tableNames.find(other => other !== tableName &&
+                            StringUtil.generatePhpFileName(other).toLowerCase() === fileName.toLowerCase());
+                        if (twin) {
+                            throw new Error(`même nom de fichier (${fileName}) que la table ${twin}`);
+                        }
                         const filePath = path.join(outputFolder, fileName);
 
                         // Générer le contenu du DAO (après avoir défini filePath)
@@ -90,8 +99,9 @@ export class DaoGeneratorService {
 
                 // Afficher le résultat
                 this.showGenerationResult(generatedCount, skippedCount, errors, outputFolder, backupCount, generatedFiles);
-
+                return errors.length === 0;
             });
+        return done === true;
     }
 
     /**
@@ -117,8 +127,8 @@ export class DaoGeneratorService {
             return this.processSelectedPath(suggestedPath);
         }
 
-        // Chemin par défaut : D:\wamp64\www
-        const defaultWampPath = DEFAULT_PATHS.WAMP_WWW;
+        // Dossier des projets web (réglage phpDaoGenerator.wwwPath)
+        const defaultWampPath = this.getWwwPath();
         let defaultUri: vscode.Uri | undefined;
 
         // Déterminer le chemin par défaut pour la boîte de dialogue
@@ -199,8 +209,9 @@ export class DaoGeneratorService {
      * @memberof DaoGeneratorService
      */
     private processSelectedPath(selectedPath: string): string | undefined {
-        // Vérifier si le dossier sélectionné est dans wamp64\www
-        if (selectedPath.toLowerCase().startsWith(DEFAULT_PATHS.WAMP_WWW) && selectedPath.toLowerCase() !== DEFAULT_PATHS.WAMP_WWW.toLowerCase()) {
+        // Vérifier si le dossier sélectionné est dans le dossier des projets web
+        const wwwPath = this.getWwwPath().toLowerCase();
+        if (selectedPath.toLowerCase().startsWith(wwwPath) && selectedPath.toLowerCase() !== wwwPath) {
             // Créer la structure local/__classes/DAO pour les projets wamp
             const daoPath = path.join(selectedPath, ...DEFAULT_PATHS.LOCAL_CLASSES.split('/'));
 
@@ -235,6 +246,10 @@ export class DaoGeneratorService {
 
             return result ?? selectedPath; // Retourner le dossier original si on ne peut pas créer le sous-dossier
         }
+    }
+
+    private getWwwPath(): string {
+        return vscode.workspace.getConfiguration('phpDaoGenerator').get<string>('wwwPath') || DEFAULT_PATHS.WAMP_WWW;
     }
 
     /**
@@ -392,9 +407,17 @@ ${crudMethods}
      */
     private generateCrudMethods(tableName: string, columns: ColumnInfo[], _database: string): string {
         const tableNameWithoutPrefix = StringUtil.removeTablePrefix(tableName);
-        const primaryKey = this.findPrimaryKey(columns);
-        const pkName = primaryKey ? primaryKey.name : 'id';
+        const primaryKey = this.findPrimaryKey(columns) || columns.find(col => col.name === 'id');
+        if (!primaryKey) {
+            throw new Error('ni clé primaire ni colonne "id"');
+        }
+        const pkName = primaryKey.name;
         const pkMethodName = StringUtil.toPascalCase(pkName);
+        // La valeur de la clé ne doit jamais être concaténée telle quelle dans le SQL
+        const getPk = `$this->get${pkMethodName}()`;
+        const isIntKey = /^(tiny|small|medium|big)?int/i.test(primaryKey.type);
+        const sqlValue = isIntKey ? `(int) ${getPk}` : `"'" . addslashes(${getPk}) . "'"`;
+        const hasKey = isIntKey ? `(int) ${getPk} > 0` : `!in_array(${getPk}, array(null, '', 0), true)`;
 
         return `    /**
 	 * Lecture d'un enregistrement et transfert dans l'objet
@@ -406,18 +429,20 @@ ${crudMethods}
 
 		if ($id !== null) $this->set${pkMethodName}($id);
 
-		if ($this->get${pkMethodName}() > 0) {
+		if (${hasKey}) {
 			// Recuperation des autres champs de la table
 			$tRetour = array();
-			$strSQL = 'SELECT * FROM ' . PREFIX_SESSION . '${tableNameWithoutPrefix} WHERE ${pkName} = ' . $this->get${pkMethodName}();
+			$strSQL = 'SELECT * FROM ' . PREFIX_SESSION . '${tableNameWithoutPrefix} WHERE ${pkName} = ' . ${sqlValue};
 			$tRetour = $_dbBridge->fetchRow($strSQL);
 			if ($this->getDebug())
                 Dump($tRetour, $strSQL);
 
-			foreach($this->_t as $key => $value) {
-				// On teste pour voir si la cle existe ds le tableau resultant de la requête
-				if (array_key_exists($key, $this->_t))
-					$this->$value($tRetour[$key]);
+			if ($tRetour) {
+				foreach($this->_t as $key => $value) {
+					// On teste pour voir si la cle existe ds le tableau resultant de la requête
+					if (array_key_exists($key, $tRetour))
+						$this->$value($tRetour[$key]);
+				}
 			}
 		}
 	}
@@ -461,7 +486,7 @@ ${crudMethods}
 			$function = 'get' . substr($value, 3);
 			$bind[$key] = $this->$function();
 		}
-		return $_dbBridge->update(PREFIX_SESSION . '${tableNameWithoutPrefix}', $bind, '${pkName} = ' . $bind['${pkName}']);
+		return $_dbBridge->update(PREFIX_SESSION . '${tableNameWithoutPrefix}', $bind, '${pkName} = ' . ${sqlValue});
 	}
 
     /**
@@ -472,8 +497,8 @@ ${crudMethods}
 		global $_dbBridge;
 
 		if ($id !== null) $this->set${pkMethodName}($id);
-		if ($this->get${pkMethodName}() > 0)
-			return $_dbBridge->delete(PREFIX_SESSION . '${tableNameWithoutPrefix}', '${pkName} = ' . $this->get${pkMethodName}());
+		if (${hasKey})
+			return $_dbBridge->delete(PREFIX_SESSION . '${tableNameWithoutPrefix}', '${pkName} = ' . ${sqlValue});
 	}`;
     }
 

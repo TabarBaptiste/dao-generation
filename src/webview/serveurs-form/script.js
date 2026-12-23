@@ -6,6 +6,8 @@ let availableDatabases = [];
 let isEditMode = false;
 let autoLoadTimeout = null;
 let lastServeurData = null;
+let nameEdited = false; // l'utilisateur a saisi son propre nom
+let statusTimeout = null;
 
 // Éléments DOM
 let formElements = {};
@@ -67,6 +69,9 @@ function setupEventListeners() {
     });
 
     // Auto-génération du nom de serveur basé sur l'hôte et la base de données
+    formElements.name.addEventListener('input', function () {
+        nameEdited = formElements.name.value.trim() !== '';
+    });
     formElements.host.addEventListener('input', updateServeurName);
     formElements.database.addEventListener('change', function () {
         updateServeurName();
@@ -140,6 +145,8 @@ function loadFormData(data, editMode = false, titles = null, buttonLabels = null
             formElements.database.appendChild(option);
         }
 
+        nameEdited = !!data.name && data.name !== (data.database ? `${data.host}.${data.database}` : data.host);
+
         // Mettre à jour la visibilité du champ de répertoire par défaut
         toggleDaoPathVisibility();
     }
@@ -208,7 +215,8 @@ function performServeurTest(loadDatabasesAfterTest = false, isAutoLoad = false) 
 }
 
 function handleTestResult(success, message) {
-    setButtonLoading(formElements.testBtn, false, 'Test Serveur');
+    setButtonLoading(formElements.testBtn, false, '');
+    setButtonTextWithIcon(formElements.testBtn, 'Tester la connexion', 'codicon-plug');
     showStatus(message, success);
 }
 
@@ -276,7 +284,8 @@ function showStatus(message, isSuccess) {
     statusDiv.style.display = 'block';
 
     // Masquer automatiquement après 5 secondes
-    setTimeout(() => {
+    clearTimeout(statusTimeout);
+    statusTimeout = setTimeout(() => {
         statusDiv.style.display = 'none';
     }, 5000);
 }
@@ -358,6 +367,10 @@ function handlePathSelected(path) {
 }
 
 function updateServeurName() {
+    if (nameEdited) {
+        return;
+    }
+
     const host = formElements.host.value.trim();
     const database = formElements.database.value.trim();
 

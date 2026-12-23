@@ -91,6 +91,7 @@ export class DatabaseServeurProvider implements vscode.TreeDataProvider<Database
     readonly onDidChangeTreeData: vscode.Event<DatabaseServeurTreeItem | undefined | null | void> = this._onDidChangeTreeData.event;
 
     private sortMode: 'alphabetical' | 'date' = SORT.DATE;
+    private readonly reconnecting = new Set<string>();
 
     constructor(
         private serveurManager: ServeurManager,
@@ -196,12 +197,16 @@ export class DatabaseServeurProvider implements vscode.TreeDataProvider<Database
 
             // Reconnecter automatiquement les serveurs marquées comme connectées
             sortedServeurs.forEach(serv => {
-                if (serv.isConnected && !this.databaseService.testConnection(serv)) {
-                    this.databaseService.connect(serv).catch(error => {
-                        // En cas d'échec, marquer comme déconnectée
-                        this.serveurManager.updateServeur(serv.id, { isConnected: false });
-                        console.warn(`Échec de reconnexion automatique pour "${serv.name}":`, error);
-                    });
+                if (serv.isConnected && !this.databaseService.isConnected(serv.id) && !this.reconnecting.has(serv.id)) {
+                    this.reconnecting.add(serv.id);
+                    this.databaseService.connect(serv)
+                        .catch(async error => {
+                            // En cas d'échec, marquer comme déconnectée
+                            console.warn(`Échec de reconnexion automatique pour "${serv.name}":`, error.message);
+                            await this.serveurManager.updateServeur(serv.id, { isConnected: false });
+                            this.refresh();
+                        })
+                        .finally(() => this.reconnecting.delete(serv.id));
                 }
             });
 
@@ -310,7 +315,7 @@ export class DatabaseServeurProvider implements vscode.TreeDataProvider<Database
 
             if (wasAdded) {
                 this.refresh();
-                vscode.window.showInformationMessage(`Serveur "${formData.name}" ajoutée avec succès !`);
+                vscode.window.showInformationMessage(`Serveur "${formData.name}" ajouté avec succès !`);
             } else {
                 const serverInfo = this.serveurManager.getServeurDescription(connectionData);
                 vscode.window.showWarningMessage(`Le serveur "${serverInfo}" existe déjà dans vos serveurs.`);
@@ -357,7 +362,7 @@ export class DatabaseServeurProvider implements vscode.TreeDataProvider<Database
             await this.serveurManager.updateServeur(serveurs.id, updateData);
 
             this.refresh();
-            vscode.window.showInformationMessage(`Serveur "${formData.name}" mise à jour avec succès !`);
+            vscode.window.showInformationMessage(`Serveur "${formData.name}" mis à jour avec succès !`);
         }
     }
 
@@ -381,7 +386,7 @@ export class DatabaseServeurProvider implements vscode.TreeDataProvider<Database
         if (result === 'Supprimer') {
             await this.serveurManager.deleteServeur(serveurs.id);
             this.refresh();
-            vscode.window.showInformationMessage(`Serveur "${serveurs.name}" supprimée avec succès !`);
+            vscode.window.showInformationMessage(`Serveur "${serveurs.name}" supprimé avec succès !`);
         }
     }
 

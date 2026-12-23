@@ -224,7 +224,7 @@ export class ServeurFormPanel extends BaseWebviewPanel {
                     canSelectMany: false,
                     openLabel: 'Sélectionner le répertoire du projet',
                     title: 'Choisir le répertoire du projet pour la génération des DAO',
-                    defaultUri: vscode.Uri.file(DEFAULT_PATHS.WAMP_WWW)
+                    defaultUri: vscode.Uri.file(vscode.workspace.getConfiguration('phpDaoGenerator').get<string>('wwwPath') || DEFAULT_PATHS.WAMP_WWW)
                 });
             },
             true

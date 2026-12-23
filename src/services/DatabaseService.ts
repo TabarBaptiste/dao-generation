@@ -26,7 +26,7 @@ export class DatabaseService {
             console.log('Message d\'erreur MySQL:', error.message);
 
             if (error.code === 'ENOTFOUND') {
-                return { success: false, message: 'Host introuvable. Vérifiez l\'adresse du serveur.' };
+                return { success: false, message: 'Hôte introuvable. Vérifiez l\'adresse du serveur.' };
             } else if (error.code === 'ER_ACCESS_DENIED_ERROR') {
                 return { success: false, message: 'Accès refusé. Vérifiez vos identifiants.' };
             } else if (error.code === 'ETIMEDOUT') {
